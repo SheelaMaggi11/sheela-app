@@ -10,6 +10,10 @@ class Finding(BaseModel):
    issue_type: str
    suggested_text: Optional[str] = None
    source: Optional[str] = None
+   original_text: Optional[str] = None
+   explanation: Optional[str] = None
+   qa_passed: Optional[bool] = None
+   status: str = "pending"
 
 class Obligation(BaseModel):
    party: str

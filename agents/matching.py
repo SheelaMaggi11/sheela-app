@@ -1,6 +1,6 @@
 import re
 from difflib import SequenceMatcher
-from ..models import Clause, Finding
+from backend.app.models import Clause, Finding
 
 def split_clauses(text):
    parts = re.split(r"\n(?=\d+(?:\.\d+)*[.)]?\s)", text)
@@ -39,5 +39,6 @@ def match_clauses(contract, template):
                issue_type="different",
                suggested_text=t.text,
                source=f"Template clause {t.number}",
+               original_text=best.text,
            ))
    return findings
