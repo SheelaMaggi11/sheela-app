@@ -29,8 +29,43 @@ def home():
 
 @app.post("/review")
 async def review(file: UploadFile = File(...)):
-   result = run_pipeline(save_upload(file))
-   return {"clauses": len(result["clauses"]), "findings": result["findings"]}
+   r = run_pipeline(save_upload(file))
+   findings = r["findings"]
+   passed = sum(1 for f in findings if f.qa_passed)
+   return {
+       "clauses": len(r["clauses"]),
+       "findings": findings,
+       "unusual_total": len(r["unusual"]),
+       "unusual": r["unusual"][:25],
+       "agents": {
+           "ingestion": {
+               "characters": len(r["text"]),
+               "words": len(r["text"].split()),
+               "preview": r["text"][:1500],
+           },
+           "matching": {
+               "clauses": len(r["clauses"]),
+               "template_clauses": len(r["template"]),
+               "findings": len(findings),
+               "clause_list": [
+                   {"number": c.number, "text": c.text[:120]} for c in r["clauses"][:20]
+               ],
+           },
+           "generator": {
+               "explanations": [
+                   {"clause": f.clause_number, "text": f.explanation} for f in findings
+               ]
+           },
+           "qa": {
+               "passed": passed,
+               "total": len(findings),
+               "checks": [
+                   {"clause": f.clause_number, "passed": bool(f.qa_passed)} for f in findings
+               ],
+           },
+           "writer": {"report": os.path.basename(r["report"]), "rows": len(findings)},
+       },
+   }
 
 @app.post("/report")
 async def report(file: UploadFile = File(...)):
