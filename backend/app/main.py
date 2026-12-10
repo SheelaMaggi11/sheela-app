@@ -8,7 +8,9 @@ from fastapi import FastAPI, File, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from .graph import run_pipeline
+from .obligations_api import router as obligations_router
 app = FastAPI()
+app.include_router(obligations_router)
 app.add_middleware(
    CORSMiddleware,
    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
