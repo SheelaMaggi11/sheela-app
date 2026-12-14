@@ -55,8 +55,10 @@ def update(item_id, **fields):
            return i
    return None
 
-def summary():
+def summary(source=None):
    counts = {"completed": 0, "upcoming": 0, "overdue": 0, "unscheduled": 0}
    for i in load():
+       if source and i["source"] != source:
+           continue
        counts[state(i)] += 1
    return counts

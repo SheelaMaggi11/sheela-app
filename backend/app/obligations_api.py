@@ -7,6 +7,7 @@ from agents.ingestion import read_document
 from agents.matching import split_clauses
 from agents.obligation import extract_obligations
 from agents import register
+from agents.monitor import run_check, LOG
 router = APIRouter(prefix="/obligations")
 
 class Confirm(BaseModel):
@@ -21,15 +22,15 @@ async def extract(file: UploadFile = File(...)):
        shutil.copyfileobj(file.file, f)
    found = extract_obligations(split_clauses(read_document(path)))
    register.add_extracted(found, file.filename)
-   return {"count": len(found)}
+   return {"count": len(found), "source":file.filename}
 
 @router.get("")
-def list_all():
-   return [register.view(i) for i in register.load()]
+def list_all(source: Optional[str] = None):
+   return [register.view(i) for i in register.load() if not source or i["source"] == source]
 
 @router.get("/summary")
-def summary():
-   return register.summary()
+def summary(source: Optional[str] = None):
+   return register.summary(source)
 
 @router.post("/{item_id}/confirm")
 def confirm(item_id: str, body: Confirm):
@@ -40,3 +41,14 @@ def confirm(item_id: str, body: Confirm):
 def complete(item_id: str):
    item = register.update(item_id, completed=True)
    return register.view(item) if item else {"error": "not found"}
+
+@router.post("/check")
+def check_now():
+   return {"sent": run_check()}
+
+@router.get("/reminders")
+def reminders():
+   if not os.path.exists(LOG):
+       return []
+   with open(LOG, encoding="utf-8") as f:
+       return f.read().splitlines()[-20:]

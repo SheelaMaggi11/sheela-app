@@ -65,3 +65,11 @@ td { padding: 14px; border: 1px solid #cbd5e1; vertical-align: top; }
 .unusual-card h3 { margin: 0 0 4px; }
 .actions { margin-left: auto; flex-shrink: 0; }
 .panel .run { display: block; margin-left: auto; }
+.tabs { display: flex; gap: 8px; background: #050816; padding: 10px 28px 0; }
+.tab { background: transparent; color: #8ea2c8; border: 1px solid #243257; border-bottom: none; border-radius: 10px 10px 0 0; padding: 9px 18px; cursor: pointer; font-family: inherit; font-size: 14px; }
+.tab.on { background: #070b1f; color: #fff; border-color: #3b82f6; }
+.cell-input { width: 100%; min-width: 130px; padding: 7px 9px; border: 1px solid #cbd5e1; border-radius: 8px; font-family: inherit; }
+.badge.completed { background: #dcfce7; color: #166534; border-color: #a5dfb7; }
+.badge.upcoming { background: #dbeafe; color: #1e40af; border-color: #b6c8f5; }
+.badge.overdue { background: #fee2e2; color: #991b1b; border-color: #f3b5b5; }
+.badge.unscheduled { background: #f1f5f9; color: #475569; border-color: #cbd5e1; }
