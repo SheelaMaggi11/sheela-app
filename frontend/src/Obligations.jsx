@@ -11,6 +11,7 @@ export default function Obligations() {
  const [checking, setChecking] = useState(false);
  const [note, setNote] = useState("");
  const [error, setError] = useState("");
+ const [checkResult, setCheckResult] = useState(null);
  const loadReminders = async () => {
    try {
      setReminders(await fetch(`${API}/obligations/reminders`).then((r) => r.json()));
@@ -31,11 +32,15 @@ export default function Obligations() {
  useEffect(() => {
    loadReminders();
  }, []);
+ useEffect(() => {
+   if (error) window.scrollTo({ top: 0, behavior: "smooth" });
+ }, [error]);
  const extract = async () => {
    if (!file) return;
    setBusy(true);
    setError("");
    setNote("");
+   setCheckResult(null);
    setDrafts({});
    const form = new FormData();
    form.append("file", file);
@@ -52,54 +57,64 @@ export default function Obligations() {
    setBusy(false);
  };
  const runCheck = async () => {
- setChecking(true);
- setError("");
- setNote("");
- try {
-   const res = await fetch(`${API}/obligations/check`, {
-     method: "POST"
-   });
-   const body = await res.json();
-   if (!res.ok) {
-     throw new Error(body.detail || "Daily check failed");
+   setChecking(true);
+   setError("");
+   setNote("");
+   setCheckResult(null);
+   try {
+     const res = await fetch(`${API}/obligations/check`, { method: "POST" });
+     const body = await res.json();
+     if (!res.ok) throw new Error(body.detail || "Daily check failed");
+     setCheckResult({
+       time: new Date().toLocaleString(),
+       sent: Array.isArray(body.sent) ? body.sent : [],
+     });
+     await loadReminders();
+     if (source) await loadResults(source);
+   } catch (e) {
+     setError(e.message || "Cannot run daily check");
+   } finally {
+     setChecking(false);
    }
-   const sent = Array.isArray(body.sent) ? body.sent : [];
-   setNote(
-     sent.length
-       ? `${sent.length} reminder(s) generated successfully`
-       : "No reminders due today"
-   );
-   await loadReminders();
-   if (source) {
-     await loadResults(source);
-   }
- } catch (e) {
-   setError(e.message || "Cannot run daily check");
- } finally {
-   setChecking(false);
- }
-};
+ };
  const setDraft = (id, field, value) =>
    setDrafts((d) => ({ ...d, [id]: { ...d[id], [field]: value } }));
+ const send = async (url, options) => {
+   setError("");
+   setNote("");
+   try {
+     const res = await fetch(url, options);
+     const body = await res.json();
+     if (!res.ok) throw new Error(body.detail || "Request failed");
+     await loadResults(source);
+     return true;
+   } catch (e) {
+     setError(e.message);
+     return false;
+   }
+ };
  const confirm = async (item) => {
    const d = drafts[item.id] || {};
-   const owner = d.owner ?? item.owner ?? "";
+   const owner = (d.owner ?? item.owner ?? "").trim();
    const due = d.due ?? item.due_date ?? "";
    if (!owner) {
      setError("Enter an owner first");
      return;
    }
-   setError("");
-   await fetch(`${API}/obligations/${item.id}/confirm`, {
+   if (!due) {
+     setError("Choose a due date first");
+     return;
+   }
+   const ok = await send(`${API}/obligations/${item.id}/confirm`, {
      method: "POST",
      headers: { "Content-Type": "application/json" },
-     body: JSON.stringify({ owner, due_date: due || null }),
+     body: JSON.stringify({ owner, due_date: due }),
    });
-   await loadResults(source);
+   if (ok) setNote("Owner and due date confirmed");
  };
  const complete = async (item) => {
-   await fetch(`${API}/obligations/${item.id}/complete`, { method: "POST" });
-   await loadResults(source);
+   const ok = await send(`${API}/obligations/${item.id}/complete`, { method: "POST" });
+   if (ok) setNote("Marked as completed");
  };
  return (
 <div>
@@ -129,6 +144,27 @@ export default function Obligations() {
 <main className="main">
        {error && <div className="error">{error}</div>}
        {note && <div className="hint" style={{ marginBottom: 16 }}>{note}</div>}
+       {checkResult && (
+<div className="panel" style={{ marginBottom: 16 }}>
+<h3>Daily check results</h3>
+<p className="muted">Run at {checkResult.time}</p>
+           {checkResult.sent.length === 0 ? (
+<p className="hint">No new reminders due.</p>
+           ) : (
+<pre style={{ whiteSpace: "pre-wrap" }}>
+               {checkResult.sent
+                 .map((s) => {
+ const it = items.find((i) => String(i.id) === String(s.id));
+ return it
+   ? `${s.kind}: ${it.party} shall ${it.action} (Owner: ${it.owner}, Due: ${it.due_date})`
+   : `${s.kind}: item ${s.id}`;
+})
+                 .join("\n")}
+</pre>
+           )}
+<button className="reject" onClick={() => setCheckResult(null)}>Close</button>
+</div>
+       )}
        {!source && (
 <section className="hero">
 <span className="pill">Obligation Monitor</span>

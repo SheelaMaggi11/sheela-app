@@ -1,7 +1,9 @@
+import json
 import os
 import shutil
+from datetime import date, datetime
 from typing import Optional
-from fastapi import APIRouter, File, UploadFile
+from fastapi import APIRouter, File, HTTPException, UploadFile
 from pydantic import BaseModel
 from agents.ingestion import read_document
 from agents.matching import split_clauses
@@ -9,10 +11,32 @@ from agents.obligation import extract_obligations
 from agents import register
 from agents.monitor import run_check, LOG
 router = APIRouter(prefix="/obligations")
+AUDIT = "data/obligation_audit.jsonl"
 
 class Confirm(BaseModel):
    owner: str
    due_date: Optional[str] = None
+   by: str = "reviewer1"
+
+def find(item_id):
+   for item in register.load():
+       if str(item["id"]) == item_id:
+           return item
+   raise HTTPException(404, "Obligation not found")
+
+def record(action, item, by):
+   os.makedirs("data", exist_ok=True)
+   entry = {
+       "time": datetime.now().isoformat(timespec="seconds"),
+       "action": action,
+       "by": by,
+       "id": item["id"],
+       "source": item["source"],
+       "owner": item.get("owner"),
+       "due_date": item.get("due_date"),
+   }
+   with open(AUDIT, "a", encoding="utf-8") as f:
+       f.write(json.dumps(entry) + "\n")
 
 @router.post("/extract")
 async def extract(file: UploadFile = File(...)):
@@ -22,7 +46,7 @@ async def extract(file: UploadFile = File(...)):
        shutil.copyfileobj(file.file, f)
    found = extract_obligations(split_clauses(read_document(path)))
    register.add_extracted(found, file.filename)
-   return {"count": len(found), "source":file.filename}
+   return {"count": len(found), "source": file.filename}
 
 @router.get("")
 def list_all(source: Optional[str] = None):
@@ -34,13 +58,25 @@ def summary(source: Optional[str] = None):
 
 @router.post("/{item_id}/confirm")
 def confirm(item_id: str, body: Confirm):
-   item = register.update(item_id, owner=body.owner, due_date=body.due_date, confirmed=True)
-   return register.view(item) if item else {"error": "not found"}
+   find(item_id)
+   owner = body.owner.strip()
+   if not owner:
+       raise HTTPException(400, "Owner name is required")
+   try:
+       due = date.fromisoformat(body.due_date or "").isoformat()
+   except ValueError:
+       raise HTTPException(400, "A valid due date is required")
+   item = register.update(item_id, owner=owner, due_date=due, confirmed=True)
+   record("confirm", item, body.by)
+   return register.view(item)
 
 @router.post("/{item_id}/complete")
-def complete(item_id: str):
+def complete(item_id: str, by: str = "reviewer1"):
+   if not find(item_id).get("confirmed"):
+       raise HTTPException(400, "Confirm the owner and due date first")
    item = register.update(item_id, completed=True)
-   return register.view(item) if item else {"error": "not found"}
+   record("complete", item, by)
+   return register.view(item)
 
 @router.post("/check")
 def check_now():
