@@ -63,3 +63,23 @@
 - Built obligation extraction and register
 - Added reminders and the Obligation Monitor tab
  
+ ## 12 Dec 2026
+- Built the Obligation Monitor tab with extract, confirm and complete
+- Added the daily checker and scheduler for reminders
+- Made the tab show only the contract uploaded on it
+## 14 Dec 2026
+- Pushed the Obligation Monitor work to GitHub
+- Fixed cut-off duty sentences; sample.pdf now gives 39 obligations
+- Added owner and date validation and a log of who confirmed or completed
+- Added a separate box for daily check results
+- Tested a new contract (test2.pdf): 6 duties found
+- Created the Supabase audit_log table
+## 15 Dec 2026
+- Fixed the Supabase permission so decisions save
+- Found wrong template matches and rewrote matching to use keywords
+- Fixed heading-only clauses and page footer text leaking into clauses
+- Prepared the IT access request
+## 16 Dec 2026
+- Moved the obligation register from a local file to Supabase
+- Fixed the daily check after the register change
+- Tested confirm and the daily check; both work
