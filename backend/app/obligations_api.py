@@ -10,6 +10,7 @@ from agents.matching import split_clauses
 from agents.obligation import extract_obligations
 from agents import register
 from agents.monitor import run_check, LOG
+from backend.app.db import get_client
 router = APIRouter(prefix="/obligations")
 AUDIT = "data/obligation_audit.jsonl"
 
@@ -25,18 +26,19 @@ def find(item_id):
    raise HTTPException(404, "Obligation not found")
 
 def record(action, item, by):
-   os.makedirs("data", exist_ok=True)
-   entry = {
-       "time": datetime.now().isoformat(timespec="seconds"),
-       "action": action,
-       "by": by,
-       "id": item["id"],
-       "source": item["source"],
-       "owner": item.get("owner"),
-       "due_date": item.get("due_date"),
-   }
-   with open(AUDIT, "a", encoding="utf-8") as f:
-       f.write(json.dumps(entry) + "\n")
+   try:
+       get_client().table("obligation_audit").insert(
+           {
+               "action": action,
+               "by_user": by,
+               "obligation_id": item["id"],
+               "source": item["source"],
+               "owner": item.get("owner"),
+               "due_date": item.get("due_date"),
+           }
+       ).execute()
+   except Exception:
+       pass
 
 @router.post("/extract")
 async def extract(file: UploadFile = File(...)):

@@ -14,19 +14,20 @@ def send_email(subject, body):
    password = os.getenv("GMAIL_APP_PASSWORD")
    to = os.getenv("ALERT_EMAIL")
    if not (user and password and to):
-       return False
+       return "missing .env values"
    try:
        msg = EmailMessage()
        msg["Subject"] = subject
        msg["From"] = user
        msg["To"] = to
        msg.set_content(body)
-       with smtplib.SMTP_SSL("smtp.gmail.com", 465, timeout=10) as s:
+       with smtplib.SMTP("smtp.gmail.com", 587, timeout=15) as s:
+           s.starttls()
            s.login(user, password)
            s.send_message(msg)
        return True
-   except Exception:
-       return False
+   except Exception as e:
+       return f"{type(e).__name__}: {e}"
 
 def write_log(line):
    os.makedirs("data", exist_ok=True)

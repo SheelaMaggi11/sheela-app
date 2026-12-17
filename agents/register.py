@@ -3,8 +3,8 @@ from datetime import date, datetime, timezone
 from backend.app.db import get_client
 TABLE = "obligations"
 def load():
-    rows = get_client().table(TABLE).select("data").execute().data
-    return [r["data"] for r in rows]
+   rows = get_client().table(TABLE).select("data").order("id").execute().data
+   return [r["data"] for r in rows]
 
 def add_extracted(obligations, source):
     client = get_client()

@@ -83,3 +83,8 @@
 - Moved the obligation register from a local file to Supabase
 - Fixed the daily check after the register change
 - Tested confirm and the daily check; both work
+
+## 17 Dec 2026
+- Found that confirmed duties moved rows because Supabase returns them in a different order; fixed the ordering
+- Tried email reminders: the Gmail connection times out on the office network, so email is skipped for now
+- Reminders still show in the app and in the log
